@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7 плиток на 4 девочки</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px; min-height: 100vh;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #f4f1ea; color: #3a2a1a;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; text-align: center; }
+  .sub { color: #7a6a5a; margin-bottom: 18px; text-align: center; font-size: .95rem; }
+
+  .board {
+    background: #fff; border-radius: 20px; padding: 18px;
+    box-shadow: 0 6px 20px rgba(90,60,30,.12);
+    width: 100%; max-width: 860px; margin-bottom: 16px;
+  }
+
+  .tiles { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; min-height: 64px; }
+  .tile {
+    width: 96px; height: 64px; border-radius: 8px;
+    background: linear-gradient(135deg, #8a4b20, #5e2f12);
+    border: 2px solid #3a1c08;
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+    gap: 3px; padding: 3px;
+    transition: gap .6s ease, width .6s ease, background .4s, opacity .4s, transform .4s;
+  }
+  .tile .seg { background: linear-gradient(135deg, #a85a2a, #7a3d17); border-radius: 3px; transition: .6s; }
+  .tile.cut { gap: 12px; padding: 8px; width: 140px; height: 92px; background: transparent; border-color: transparent; }
+  .tile.cut .seg { box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  .tile.gone { opacity: 0; transform: scale(.5); pointer-events: none; }
+
+  .girls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 6px; }
+  .girl {
+    background: #fdf7ef; border: 2px dashed #d0b090; border-radius: 14px;
+    padding: 10px; text-align: center;
+  }
+  .girl .avatar { font-size: 1.6rem; }
+  .girl .name { font-weight: 700; color: #8a4b20; margin: 4px 0 8px; font-size: .9rem; }
+  .girl .plate {
+    min-height: 64px; display: flex; flex-wrap: wrap; gap: 4px;
+    justify-content: center; align-items: center;
+    background: #fff; border-radius: 10px; border: 1px solid #e2d3bf; padding: 6px;
+  }
+  .girl .plate .whole { width: 40px; height: 26px; border-radius: 4px; background: linear-gradient(135deg,#8a4b20,#5e2f12); border: 1.5px solid #3a1c08; }
+  .girl .plate .quarter { width: 13px; height: 18px; border-radius: 2px; background: linear-gradient(135deg,#a85a2a,#7a3d17); border: 1px solid #3a1c08; }
+  .girl .result { margin-top: 6px; font-weight: 700; color: #2e7d32; min-height: 1.3em; font-size: .95rem; }
+
+  .pieces { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 40px; }
+  .piece {
+    width: 22px; height: 30px; border-radius: 4px;
+    background: linear-gradient(135deg,#a85a2a,#7a3d17);
+    border: 1.5px solid #3a1c08;
+    transition: opacity .3s, transform .3s;
+  }
+  .piece.taken { opacity: 0; transform: scale(0); }
+
+  .controls { text-align: center; margin-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    padding: 12px 24px; border: none; border-radius: 30px;
+    background: #b98a5a; color: #fff; font-size: 1rem; font-weight: 700;
+    cursor: pointer; transition: .2s;
+  }
+  .btn:hover { background: #a07445; }
+  .btn:disabled { background: #ccc; cursor: not-allowed; }
+  .btn.green { background: #2e7d32; }
+  .btn.green:hover { background: #256628; }
+  .btn.reset { background: #c62828; }
+  .btn.reset:hover { background: #a01f1f; }
+  .btn.blue { background: #1565c0; }
+  .btn.blue:hover { background: #0d47a1; }
+  .btn.purple { background: #6a1b9a; }
+  .btn.purple:hover { background: #4a148c; }
+  .btn.orange { background: #ef6c00; }
+  .btn.orange:hover { background: #e65100; }
+  .btn.pink { background: #ad1457; }
+  .btn.pink:hover { background: #880e4f; }
+  .btn.small {
+    padding: 8px 18px; font-size: .9rem; background: #fce4ec; color: #ad1457;
+    border: 2px solid #ad1457;
+  }
+  .btn.small:hover { background: #f8bbd0; }
+
+  .msg { text-align: center; margin-top: 12px; font-weight: 600; color: #7a4a1a; min-height: 1.5em; }
+  .frac { display: inline-block; text-align: center; vertical-align: middle; line-height: 1.1; }
+  .frac .num { display: block; border-bottom: 2px solid currentColor; padding: 0 4px; }
+  .frac .den { display: block; padding: 0 4px; }
+
+  .sum-inline {
+    text-align: center; font-size: 1.5rem; font-weight: 700;
+    color: #3a2a1a; padding: 8px 0; animation: fadeIn .5s ease;
+  }
+  .sum-inline .frac { font-size: 1.2rem; }
+  .sum-inline .op { color: #b98a5a; margin: 0 6px; }
+  .sum-inline .green { color: #2e7d32; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* --- Блоки алгоритмов --- */
+  .algo-board {
+    display: none;
+    background: #fff;
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 6px 20px rgba(90,60,30,.12);
+    width: 100%;
+    max-width: 860px;
+    margin-bottom: 16px;
+    border-left: 6px solid #6a1b9a;
+    animation: fadeIn .5s ease;
+  }
+  .algo-board.reverse { border-left-color: #ef6c00; }
+  .algo-board.anim { border-left-color: #ad1457; }
+  .algo-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #6a1b9a;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  .algo-board.reverse .algo-title { color: #ef6c00; }
+  .algo-board.anim .algo-title { color: #ad1457; }
+  .algo-title .frac { font-size: 1.05rem; }
+  .algo-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .algo-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #f9f5fc;
+    border-radius: 10px;
+    border: 1px solid #e8ddf0;
+    opacity: 0;
+    transform: translateX(-10px);
+    transition: opacity .4s, transform .4s;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .algo-board.reverse .algo-step { background: #fff8f0; border-color: #f5e0cc; }
+  .algo-step.show { opacity: 1; transform: none; }
+  .algo-step .num-badge {
+    flex-shrink: 0;
+    width: 26px; height: 26px;
+    background: #6a1b9a;
+    color: #fff;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .9rem;
+  }
+  .algo-board.reverse .num-badge { background: #ef6c00; }
+  .algo-step .txt { flex: 1; color: #3a2a1a; }
+  .algo-step .txt b { color: #6a1b9a; }
+  .algo-board.reverse .algo-step .txt b { color: #ef6c00; }
+  .algo-step .txt .frac { font-size: .9rem; }
+  .highlight {
+    background: #fff3cd;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+    transition: background .4s;
+  }
+  .highlight.active { background: #ffe08a; }
+
+  .algo-result {
+    text-align: center;
+    padding: 16px;
+    background: #f3e5f5;
+    border-radius: 12px;
+    border: 1px solid #ce93d8;
+    opacity: 0;
+    transform: scale(.95);
+    transition: opacity .5s, transform .5s;
+  }
+  .algo-board.reverse .algo-result { background: #fff3e0; border-color: #ffcc80; }
+  .algo-result.show { opacity: 1; transform: scale(1); }
+  .algo-result .label { font-size: .9rem; color: #6a1b9a; margin-bottom: 8px; font-weight: 600; }
+  .algo-board.reverse .algo-result .label { color: #ef6c00; }
+  .algo-result .big { font-size: 2rem; font-weight: 800; color: #6a1b9a; }
+  .algo-board.reverse .algo-result .big { color: #ef6c00; }
+  .algo-result .big .frac { font-size: 1.6rem; }
+  .algo-result .big .whole-part { color: #c62828; }
+  .algo-result .big .num-part { color: #1565c0; }
+  .algo-result .big .den-part { color: #1565c0; }
+
+  /* --- Анимация --- */
+  .anim-stage {
+    position: relative;
+    padding: 60px 0 60px;
+    text-align: center;
+    font-size: 2.4rem;
+    font-weight: 800;
+    color: #3a2a1a;
+    overflow: visible;
+  }
+  .anim-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    flex-wrap: nowrap;
+    position: relative;
+  }
+  .anim-frac {
+    display: inline-block;
+    text-align: center;
+    vertical-align: middle;
+    line-height: 1.1;
+    font-size: 2.4rem;
+    font-weight: 800;
+    position: relative;
+  }
+  .anim-frac .num {
+    display: block;
+    border-bottom: 3px solid #ef6c00;
+    padding: 0 10px;
+    color: #1565c0;
+  }
+  .anim-frac .den {
+    display: block;
+    padding: 0 10px;
+    color: #6a1b9a;
+  }
+  .anim-whole {
+    font-size: 2.6rem;
+    font-weight: 800;
+    color: #c62828;
+    position: relative;
+  }
+  .anim-eq {
+    font-size: 2rem;
+    color: #b98a5a;
+    margin: 0 6px;
+    opacity: 0;
+    transition: opacity .5s;
+  }
+  .anim-eq.show { opacity: 1; }
+
+  .res-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 2.4rem;
+    font-weight: 800;
+    color: #3a2a1a;
+    position: relative;
+    opacity: 0;
+    transform: translateX(-10px);
+    transition: opacity .5s, transform .5s;
+  }
+  .res-wrap.show { opacity: 1; transform: none; }
+  
+  .calc-steps {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #7a4a1a;
+    margin-bottom: 10px;
+    text-align: left;
+    background: #fff8f0;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px dashed #ef6c00;
+  }
+  .calc-steps .step {
+    opacity: 0;
+    transform: translateX(-5px);
+    transition: opacity .4s, transform .4s;
+    margin: 2px 0;
+  }
+  .calc-steps .step.show { opacity: 1; transform: none; }
+  
+  .res-frac {
+    display: inline-block;
+    text-align: center;
+    vertical-align: middle;
+    line-height: 1.1;
+    font-size: 2.4rem;
+    font-weight: 800;
+  }
+  .res-frac .num {
+    display: block;
+    border-bottom: 3px solid #ef6c00;
+    padding: 0 8px;
+    color: #1565c0;
+    white-space: nowrap;
+  }
+  .res-frac .den {
+    display: block;
+    padding: 0 8px;
+    color: #6a1b9a;
+  }
+
+  .arrows-svg {
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 2;
+  }
+  .arrow-line {
+    fill: none;
+    stroke: #ef6c00;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 500;
+    stroke-dashoffset: 500;
+    transition: stroke-dashoffset .8s ease;
+  }
+  .arrow-line.drawn { stroke-dashoffset: 0; }
+  .arrow-text {
+    font-size: 22px;
+    font-weight: 800;
+    fill: #ef6c00;
+    opacity: 0;
+    transition: opacity .4s;
+  }
+  .arrow-text.show { opacity: 1; }
+
+  .anim-hint {
+    font-size: .95rem;
+    color: #7a6a5a;
+    text-align: center;
+    margin-top: 6px;
+    min-height: 1.4em;
+  }
+  
+  .repeat-wrap {
+    text-align: center;
+    margin-top: 12px;
+    min-height: 40px;
+  }
+
+  @media (max-width: 620px) {
+    .girls { grid-template-columns: repeat(2, 1fr); }
+    .algo-step { font-size: .9rem; }
+    .algo-result .big { font-size: 1.6rem; }
+    .anim-stage, .anim-frac, .anim-whole, .res-frac, .res-wrap { font-size: 1.7rem; }
+    .anim-frac .num, .anim-frac .den { font-size: 1.7rem; padding: 0 6px; }
+    .res-frac .num, .res-frac .den { font-size: 1.5rem; padding: 0 5px; }
+    .anim-eq { font-size: 1.5rem; }
+    .calc-steps { font-size: .9rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🍫 7 плиток на 4 девочки</h1>
+<p class="sub">Два способа разделить поровну</p>
+
+<!-- 1. ОСНОВНАЯ ИГРА -->
+<div class="board">
+  <div class="tiles" id="tiles"></div>
+  <div id="sumContainer" style="display:none;"></div>
+  <div class="controls" id="mainControls"></div>
+  <div class="msg" id="mainMsg">Способ 1: разрежь каждую плитку на 4 доли.</div>
+</div>
+
+<div class="board" id="piecesBoard" style="display:none;">
+  <div class="pieces" id="pieces"></div>
+  <div class="msg" id="msg2">Всего кусочков: 28</div>
+  <div class="controls">
+    <button class="btn green" id="giveBtn" disabled>🎁 Раздать по 7 кусочков</button>
+  </div>
+</div>
+
+<div class="board">
+  <div class="girls" id="girls"></div>
+</div>
+
+<!-- 2. ПЕРВЫЙ АЛГОРИТМ -->
+<div class="algo-board" id="algoBoard">
+  <div class="algo-title">Как из неправильной дроби <span class="frac"><span class="num">7</span><span class="den">4</span></span> получить смешанное число?</div>
+  <div class="algo-steps">
+    <div class="algo-step" data-step="1">
+      <div class="num-badge">1</div>
+      <div class="txt">Разделим числитель на знаменатель: <b>7 ÷ 4 = 1</b> (ост. <b>3</b>).</div>
+    </div>
+    <div class="algo-step" data-step="2">
+      <div class="num-badge">2</div>
+      <div class="txt">Неполное частное <span class="highlight" id="hl-whole">1</span> — это <b>целая часть</b>.</div>
+    </div>
+    <div class="algo-step" data-step="3">
+      <div class="num-badge">3</div>
+      <div class="txt">Остаток <span class="highlight" id="hl-num">3</span> — это <b>числитель</b> дробной части.</div>
+    </div>
+    <div class="algo-step" data-step="4">
+      <div class="num-badge">4</div>
+      <div class="txt">Знаменатель <span class="highlight" id="hl-den">4</span> остаётся <b>без изменения</b>.</div>
+    </div>
+  </div>
+  <div class="algo-result" id="algoResult">
+    <div class="label">Получаем смешанное число:</div>
+    <div class="big">
+      <span class="whole-part">1</span><span class="frac"><span class="num num-part">3</span><span class="den den-part">4</span></span>
+    </div>
+  </div>
+</div>
+
+<!-- 3. ВТОРОЙ (ОБРАТНЫЙ) АЛГОРИТМ -->
+<div class="algo-board reverse" id="algoBoard2">
+  <div class="algo-title">Как из смешанного числа <span style="white-space:nowrap;">1<span class="frac"><span class="num">3</span><span class="den">4</span></span></span> получить неправильную дробь?</div>
+  <div class="algo-steps">
+    <div class="algo-step" data-step="1">
+      <div class="num-badge">1</div>
+      <div class="txt">
+        Запишем целую часть в виде дроби со знаменателем 4:<br>
+        <b>1 = <span class="frac"><span class="num">1·4</span><span class="den">4</span></span> = <span class="frac"><span class="num">4</span><span class="den">4</span></span></b>
+      </div>
+    </div>
+    <div class="algo-step" data-step="2">
+      <div class="num-badge">2</div>
+      <div class="txt">
+        Прибавим эту дробь к дробной части:<br>
+        <b>1<span class="frac"><span class="num">3</span><span class="den">4</span></span> = <span class="frac"><span class="num">4</span><span class="den">4</span></span> + <span class="frac"><span class="num">3</span><span class="den">4</span></span> = <span class="frac"><span class="num">7</span><span class="den">4</span></span></b>
+      </div>
+    </div>
+    <div class="algo-step" data-step="3">
+      <div class="num-badge">3</div>
+      <div class="txt">
+        Складываем числители, знаменатель оставляем без изменения:<br>
+        <b><span class="frac"><span class="num">4 + 3</span><span class="den">4</span></span> = <span class="frac"><span class="num">7</span><span class="den">4</span></span></b>
+      </div>
+    </div>
+  </div>
+  <div class="algo-result" id="algoResult2">
+    <div class="label">Получаем неправильную дробь:</div>
+    <div class="big">
+      <span class="frac"><span class="num num-part">7</span><span class="den den-part">4</span></span>
+    </div>
+  </div>
+</div>
+
+<!-- 4. АНИМАЦИЯ -->
+<div class="algo-board anim" id="animBoard">
+  <div class="algo-title">Быстрый перевод: стрелки и подсчёты</div>
+  <div class="anim-stage">
+    <div class="anim-row" id="animRow">
+      <div class="anim-whole" id="animWhole">1</div>
+      <div class="anim-frac" id="animFrac">
+        <span class="num" id="animNum">3</span>
+        <span class="den" id="animDen">4</span>
+      </div>
+      <div class="anim-eq" id="animEq">=</div>
+      
+      <div class="res-wrap" id="resWrap">
+        <div class="calc-steps" id="calcSteps">
+          <div class="step" id="stepMul">1) 4 × 1 = 4</div>
+          <div class="step" id="stepAdd">2) 4 + 3 = 7</div>
+        </div>
+        <div class="res-frac">
+          <span class="num" id="resNum">?</span>
+          <span class="den" id="resDen">4</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <div class="anim-hint" id="animHint">Нажми кнопку ниже, чтобы запустить анимацию</div>
+  <div class="repeat-wrap">
+    <button class="btn small" id="repeatBtn" style="display:none;">↻ Повторить процесс</button>
+  </div>
+</div>
+
+<!-- КНОПКИ УПРАВЛЕНИЯ -->
+<div class="controls" style="margin-bottom:20px;">
+  <button class="btn purple" id="algoBtn" style="display:none;">📘 Показать алгоритм</button>
+  <button class="btn orange" id="algoBtn2" style="display:none;">📙 Показать обратный перевод</button>
+  <button class="btn pink" id="animBtn" style="display:none;">✨ Показать быстрый перевод</button>
+  <button class="btn" id="otherBtn" style="display:none;">🔄 Раздать по-другому</button>
+  <button class="btn reset" id="resetBtn">↺ Заново</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const NAMES = ['Аня','Белла','Вера','Галя'];
+const AVATARS = ['👧','👩','👱‍♀️','🧒'];
+
+const tilesEl = $('#tiles');
+const sumContainer = $('#sumContainer');
+const piecesEl = $('#pieces');
+const girlsEl = $('#girls');
+const mainControls = $('#mainControls');
+const mainMsg = $('#mainMsg');
+const piecesBoard = $('#piecesBoard');
+const giveBtn = $('#giveBtn');
+const otherBtn = $('#otherBtn');
+const algoBoard = $('#algoBoard');
+const algoBoard2 = $('#algoBoard2');
+const animBoard = $('#animBoard');
+const algoBtn = $('#algoBtn');
+const algoBtn2 = $('#algoBtn2');
+const animBtn = $('#animBtn');
+const repeatBtn = $('#repeatBtn');
+
+let mode = 1;
+let cutDone = false;
+let givenDone = false;
+let wholeDone = false;
+let restDone = false;
+
+function frac(n, d) {
+  return `<span class="frac"><span class="num">${n}</span><span class="den">${d}</span></span>`;
+}
+
+function buildTiles() {
+  tilesEl.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const t = document.createElement('div');
+    t.className = 'tile';
+    t.innerHTML = '<div class="seg"></div><div class="seg"></div><div class="seg"></div><div class="seg"></div>';
+    tilesEl.appendChild(t);
+  }
+}
+
+function buildGirls() {
+  girlsEl.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const g = document.createElement('div');
+    g.className = 'girl';
+    g.innerHTML = `
+      <div class="avatar">${AVATARS[i]}</div>
+      <div class="name">${NAMES[i]}</div>
+      <div class="plate" id="plate-${i}"></div>
+      <div class="result" id="res-${i}"></div>`;
+    girlsEl.appendChild(g);
+  }
+}
+
+function renderControls() {
+  mainControls.innerHTML = '';
+  if (mode === 1) {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = cutDone ? '✓ Разрезано' : '✂️ Разрезать всё на 4 части';
+    b.disabled = cutDone;
+    b.addEventListener('click', startCutAll);
+    mainControls.appendChild(b);
+    mainMsg.textContent = cutDone
+      ? 'Каждая плитка распалась на 4 доли по 1/4.'
+      : 'Способ 1: разрежь каждую плитку на 4 доли.';
+  } else {
+    if (restDone) return;
+    const b1 = document.createElement('button');
+    b1.className = 'btn blue';
+    b1.textContent = wholeDone ? '✓ Целые розданы' : '🍫 Раздать по целой шоколадке';
+    b1.disabled = wholeDone;
+    b1.addEventListener('click', giveWhole);
+
+    const b2 = document.createElement('button');
+    b2.className = 'btn green';
+    b2.textContent = '✂️ Разделить оставшееся';
+    b2.disabled = !wholeDone;
+    b2.addEventListener('click', cutRest);
+
+    mainControls.appendChild(b1);
+    mainControls.appendChild(b2);
+    mainMsg.textContent = !wholeDone
+      ? 'Способ 2: сначала раздай по целой плитке.'
+      : 'У каждой по 1 целой. Осталось 3 плитки.';
+  }
+}
+
+function startCutAll() {
+  if (cutDone) return;
+  cutDone = true;
+  document.querySelectorAll('.tile').forEach(t => t.classList.add('cut'));
+  renderControls();
+
+  setTimeout(() => {
+    piecesBoard.style.display = 'block';
+    piecesEl.innerHTML = '';
+    for (let i = 0; i < 28; i++) {
+      const p = document.createElement('div');
+      p.className = 'piece';
+      piecesEl.appendChild(p);
+    }
+    $('#msg2').innerHTML = `Всего кусочков: 28. Каждой — по 7 (7 × ${frac(1,4)} = ${frac(7,4)}).`;
+    giveBtn.disabled = false;
+  }, 650);
+}
+
+giveBtn.addEventListener('click', () => {
+  if (givenDone) return;
+  givenDone = true;
+  giveBtn.disabled = true;
+  giveBtn.textContent = '✓ Роздано';
+
+  const pieces = document.querySelectorAll('.piece');
+  let idx = 0;
+  for (let g = 0; g < 4; g++) {
+    const plate = $(`#plate-${g}`);
+    for (let k = 0; k < 7; k++) {
+      const piece = pieces[idx++];
+      setTimeout(() => {
+        piece.classList.add('taken');
+        const q = document.createElement('div');
+        q.className = 'quarter';
+        plate.appendChild(q);
+        if (k === 6) $(`#res-${g}`).innerHTML = `= ${frac(7,4)}`;
+      }, (g * 7 + k) * 90);
+    }
+  }
+  setTimeout(() => {
+    $('#msg2').innerHTML = `Готово! У каждой девочки 7 кусочков = ${frac(7,4)} плитки.`;
+    otherBtn.style.display = 'inline-block';
+  }, 4 * 7 * 90 + 200);
+});
+
+function giveWhole() {
+  if (wholeDone) return;
+  wholeDone = true;
+  renderControls();
+  const tiles = document.querySelectorAll('.tile');
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => {
+      tiles[i].classList.add('gone');
+      const plate = $(`#plate-${i}`);
+      const w = document.createElement('div');
+      w.className = 'whole';
+      plate.appendChild(w);
+      $(`#res-${i}`).innerHTML = `1`;
+    }, i * 200);
+  }
+}
+
+function cutRest() {
+  if (!wholeDone || restDone) return;
+  restDone = true;
+  const tiles = document.querySelectorAll('.tile');
+  for (let i = 4; i < 7; i++) tiles[i].classList.add('cut');
+  renderControls();
+
+  setTimeout(() => {
+    for (let i = 4; i < 7; i++) tiles[i].classList.add('gone');
+    for (let g = 0; g < 4; g++) {
+      const plate = $(`#plate-${g}`);
+      for (let k = 0; k < 3; k++) {
+        setTimeout(() => {
+          const q = document.createElement('div');
+          q.className = 'quarter';
+          plate.appendChild(q);
+        }, (g * 3 + k) * 100);
+      }
+    }
+    setTimeout(() => {
+      for (let g = 0; g < 4; g++) $(`#res-${g}`).innerHTML = `1 + ${frac(3,4)}`;
+      showSumInline();
+      algoBtn.style.display = 'inline-block';
+    }, 4 * 3 * 100 + 200);
+  }, 650);
+}
+
+function showSumInline() {
+  tilesEl.style.display = 'none';
+  sumContainer.style.display = 'block';
+  sumContainer.innerHTML = `
+    <div class="sum-inline">
+      1 <span class="op">+</span> ${frac(3,4)}
+      <span class="op">=</span>
+      <span class="green">1${frac(3,4)}</span>
+      <span class="op">=</span>
+      <span class="green">${frac(7,4)}</span>
+    </div>`;
+  mainMsg.innerHTML = `1 — целая часть, ${frac(3,4)} — дробная. Всего ${frac(7,4)} плитки.`;
+}
+
+/* -------- Первый алгоритм -------- */
+algoBtn.addEventListener('click', () => {
+  algoBtn.disabled = true;
+  algoBtn.textContent = '✓ Алгоритм показан';
+  showAlgorithm1();
+});
+
+function showAlgorithm1() {
+  algoBoard.style.display = 'block';
+  setTimeout(() => algoBoard.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+
+  const steps = algoBoard.querySelectorAll('.algo-step');
+  steps.forEach((step, i) => {
+    setTimeout(() => step.classList.add('show'), 400 + i * 600);
+  });
+  setTimeout(() => $('#hl-whole').classList.add('active'), 400 + 600 + 300);
+  setTimeout(() => $('#hl-num').classList.add('active'), 400 + 2 * 600 + 300);
+  setTimeout(() => $('#hl-den').classList.add('active'), 400 + 3 * 600 + 300);
+  setTimeout(() => $('#algoResult').classList.add('show'), 400 + 3 * 600 + 800);
+
+  setTimeout(() => {
+    algoBtn2.style.display = 'inline-block';
+  }, 400 + 3 * 600 + 1200);
+}
+
+/* -------- Второй алгоритм -------- */
+algoBtn2.addEventListener('click', () => {
+  algoBtn2.disabled = true;
+  algoBtn2.textContent = '✓ Обратный перевод показан';
+  showAlgorithm2();
+});
+
+function showAlgorithm2() {
+  algoBoard2.style.display = 'block';
+  setTimeout(() => algoBoard2.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+
+  const steps = algoBoard2.querySelectorAll('.algo-step');
+  steps.forEach((step, i) => {
+    setTimeout(() => step.classList.add('show'), 400 + i * 600);
+  });
+  setTimeout(() => $('#algoResult2').classList.add('show'), 400 + 2 * 600 + 800);
+
+  setTimeout(() => {
+    animBtn.style.display = 'inline-block';
+  }, 400 + 2 * 600 + 1200);
+}
+
+/* -------- Третий блок: анимация -------- */
+function resetAnimationVisuals() {
+  const row = $('#animRow');
+  row.querySelectorAll('.arrows-svg').forEach(el => el.remove());
+  $('#resWrap').classList.remove('show');
+  $('#animEq').classList.remove('show');
+  $('#resNum').textContent = '?';
+  $('#resNum').style.opacity = '1';
+  $('#resDen').textContent = '4';
+  $('#animHint').textContent = '';
+  $('#stepMul').classList.remove('show');
+  $('#stepAdd').classList.remove('show');
+}
+
+function startArrowAnimation() {
+  resetAnimationVisuals();
+  repeatBtn.style.display = 'none';
+  setTimeout(runArrowAnimation, 300);
+}
+
+animBtn.addEventListener('click', () => {
+  animBtn.disabled = true;
+  animBtn.textContent = '✓ Анимация запущена';
+  animBoard.style.display = 'block';
+  setTimeout(() => animBoard.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+  startArrowAnimation();
+});
+
+repeatBtn.addEventListener('click', () => {
+  startArrowAnimation();
+});
+
+function runArrowAnimation() {
+  const row = $('#animRow');
+  const oldSvg = row.querySelector('.arrows-svg');
+  if (oldSvg) oldSvg.remove();
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.classList.add('arrows-svg');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  row.appendChild(svg);
+
+  requestAnimationFrame(() => {
+    const rowRect = row.getBoundingClientRect();
+    const wholeEl = $('#animWhole');
+    const numEl = $('#animNum');
+    const denEl = $('#animDen');
+
+    const wRect = wholeEl.getBoundingClientRect();
+    const nRect = numEl.getBoundingClientRect();
+    const dRect = denEl.getBoundingClientRect();
+
+    const rel = (r) => ({
+      x: r.left - rowRect.left,
+      y: r.top - rowRect.top,
+      w: r.width,
+      h: r.height
+    });
+
+    const W = rel(wRect);
+    const N = rel(nRect);
+    const D = rel(dRect);
+
+    // Плюс сверху
+    const xPlusStart = W.x + W.w / 2;
+    const yPlusStart = W.y - 2;
+    const xPlusEnd = N.x + N.w / 2;
+    const yPlusEnd = N.y - 2;
+    const topY = Math.min(yPlusStart, yPlusEnd) - 30;
+
+    const pPlus = `M ${xPlusStart} ${yPlusStart} L ${xPlusStart} ${topY} L ${xPlusEnd} ${topY} L ${xPlusEnd} ${yPlusEnd}`;
+
+    // Умножение снизу
+    const xMulStart = D.x + D.w / 2;
+    const yMulStart = D.y + D.h + 2;
+    const xMulEnd = W.x + W.w / 2;
+    const yMulEnd = W.y + W.h + 2;
+    const botY = Math.max(yMulStart, yMulEnd) + 30;
+
+    const pMul = `M ${xMulStart} ${yMulStart} L ${xMulStart} ${botY} L ${xMulEnd} ${botY} L ${xMulEnd} ${yMulEnd}`;
+
+    const defs = document.createElementNS(svgNS, 'defs');
+    defs.innerHTML = `
+      <marker id="arrowheadPlus" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L0,6 L7,3 z" fill="#ef6c00"/>
+      </marker>
+      <marker id="arrowheadMul" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L0,6 L7,3 z" fill="#ef6c00"/>
+      </marker>
+    `;
+    svg.appendChild(defs);
+
+    const pathPlus = document.createElementNS(svgNS, 'path');
+    pathPlus.setAttribute('class', 'arrow-line');
+    pathPlus.setAttribute('d', pPlus);
+    pathPlus.setAttribute('marker-end', 'url(#arrowheadPlus)');
+    svg.appendChild(pathPlus);
+
+    const pathMul = document.createElementNS(svgNS, 'path');
+    pathMul.setAttribute('class', 'arrow-line');
+    pathMul.setAttribute('d', pMul);
+    pathMul.setAttribute('marker-end', 'url(#arrowheadMul)');
+    svg.appendChild(pathMul);
+
+    const txtPlus = document.createElementNS(svgNS, 'text');
+    txtPlus.setAttribute('class', 'arrow-text');
+    txtPlus.setAttribute('x', (xPlusStart + xPlusEnd) / 2);
+    txtPlus.setAttribute('y', topY - 8);
+    txtPlus.setAttribute('text-anchor', 'middle');
+    txtPlus.textContent = '+';
+    svg.appendChild(txtPlus);
+
+    const txtMul = document.createElementNS(svgNS, 'text');
+    txtMul.setAttribute('class', 'arrow-text');
+    txtMul.setAttribute('x', (xMulStart + xMulEnd) / 2);
+    txtMul.setAttribute('y', botY + 26);
+    txtMul.setAttribute('text-anchor', 'middle');
+    txtMul.textContent = '×';
+    svg.appendChild(txtMul);
+
+    setTimeout(() => { pathMul.classList.add('drawn'); txtMul.classList.add('show'); }, 200);
+    setTimeout(() => { pathPlus.classList.add('drawn'); txtPlus.classList.add('show'); }, 1200);
+
+    setTimeout(() => {
+      $('#animEq').classList.add('show');
+      $('#resWrap').classList.add('show');
+      $('#resNum').textContent = '?';
+      $('#resDen').textContent = '4';
+      $('#animHint').textContent = 'Считаем: знаменатель × целая часть + числитель';
+    }, 2200);
+
+    setTimeout(() => {
+      $('#resNum').textContent = '4 + 3';
+      $('#stepMul').classList.add('show');
+    }, 2800);
+
+    setTimeout(() => {
+      $('#resNum').textContent = '7';
+      $('#stepAdd').classList.add('show');
+      $('#animHint').textContent = 'Готово! В числителе 7, знаменатель 4 не меняется.';
+      repeatBtn.style.display = 'inline-block';
+    }, 3800);
+  });
+}
+
+function resetState() {
+  cutDone = false;
+  givenDone = false;
+  wholeDone = false;
+  restDone = false;
+
+  piecesBoard.style.display = 'none';
+  piecesEl.innerHTML = '';
+  giveBtn.disabled = true;
+  giveBtn.textContent = '🎁 Раздать по 7 кусочков';
+  $('#msg2').textContent = 'Всего кусочков: 28';
+
+  sumContainer.style.display = 'none';
+  sumContainer.innerHTML = '';
+  tilesEl.style.display = 'flex';
+
+  // Алгоритм 1
+  algoBoard.style.display = 'none';
+  algoBoard.querySelectorAll('.algo-step').forEach(s => s.classList.remove('show'));
+  algoBoard.querySelectorAll('.highlight').forEach(h => h.classList.remove('active'));
+  $('#algoResult').classList.remove('show');
+  algoBtn.style.display = 'none';
+  algoBtn.disabled = false;
+  algoBtn.textContent = '📘 Показать алгоритм';
+
+  // Алгоритм 2
+  algoBoard2.style.display = 'none';
+  algoBoard2.querySelectorAll('.algo-step').forEach(s => s.classList.remove('show'));
+  $('#algoResult2').classList.remove('show');
+  algoBtn2.style.display = 'none';
+  algoBtn2.disabled = false;
+  algoBtn2.textContent = '📙 Показать обратный перевод';
+
+  // Анимация
+  animBoard.style.display = 'none';
+  resetAnimationVisuals();
+  $('#animHint').textContent = 'Нажми кнопку ниже, чтобы запустить анимацию';
+  repeatBtn.style.display = 'none';
+  animBtn.style.display = 'none';
+  animBtn.disabled = false;
+  animBtn.textContent = '✨ Показать быстрый перевод';
+
+  buildTiles();
+  buildGirls();
+}
+
+otherBtn.addEventListener('click', () => {
+  resetState();
+  mode = 2;
+  otherBtn.style.display = 'none';
+  renderControls();
+});
+
+$('#resetBtn').addEventListener('click', () => {
+  resetState();
+  mode = 1;
+  otherBtn.style.display = 'none';
+  renderControls();
+});
+
+buildTiles();
+buildGirls();
+renderControls();
+</script>
+</body>
+</html>
